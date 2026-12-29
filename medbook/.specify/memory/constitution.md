@@ -1,6 +1,16 @@
 <!--
 Sync Impact Report
 ==================
+Version change: 1.1.0 → 1.2.0 (MINOR — thêm ba nguyên tắc Booking & Reservation, không đổi nguyên tắc I–VIII)
+Added sections: "Nguyên tắc Booking & Reservation" — IX (Tính nhất quán và xử lý đồng thời),
+X (Thời gian và vòng đời giữ chỗ), XI (Bảo mật, quyền hạn và kiểm thử)
+Modified principles: none (I–VIII giữ nguyên; chỉ cập nhật số đếm "tám" → "mười một" trong Governance)
+Removed sections: none
+Follow-up TODOs: none
+
+--- Báo cáo v1.1.0 (giữ nguyên để truy vết) ---
+Sync Impact Report
+==================
 Version change: 1.0.0 → 1.1.0 (MINOR — thêm mục mới, không đổi nguyên tắc I–VIII)
 Added sections: "Governance cho mã do AI sinh" (3 hard gate + 5 mục kiểm bắt buộc trước khi merge)
 Source: quy trình review Human-AI (HARD GATE 1–3),
@@ -126,6 +136,42 @@ lúc).
 bảo vệ một phần — "kiểm thử cũ vẫn xanh" là một bảo đảm yếu nếu không chủ động lấp khoảng trống
 này ở phần việc mới. Nguồn: `NT-08`, `09-truy-vet.md`.
 
+## Nguyên tắc Booking & Reservation
+
+### IX. Tính nhất quán và xử lý đồng thời (Concurrency & Consistency)
+
+Mọi thao tác giữ chỗ hoặc xác nhận trên cùng một tài nguyên/khung giờ PHẢI chống được race
+condition: bọc trong một giao dịch và dùng khóa dòng hoặc ràng buộc duy nhất (unique constraint)
+phù hợp ở tầng cơ sở dữ liệu làm lớp phòng thủ cuối; với request có thể bị gửi lại, dùng
+idempotency key để lần gửi lặp không tạo hiệu ứng kép. Chuyển đổi trạng thái đặt chỗ PHẢI đi qua
+một state machine rõ ràng: mỗi phép chuyển phải kiểm tra trạng thái nguồn hợp lệ, và mọi phép nhảy
+trạng thái sai quy tắc bị từ chối.
+
+*Lý do:* trùng lịch hẹn hoặc đặt chỗ kép trên cùng một slot là lỗi nghiêm trọng nhất với người dùng
+cuối, không thể chống bằng kiểm tra ở tầng service đơn thuần. Nguyên tắc này mở rộng Nguyên tắc V
+cho mọi thao tác giữ chỗ/xác nhận và bổ sung cơ chế idempotency key cho request gửi lại.
+
+### X. Thời gian và vòng đời giữ chỗ (Time & Expiration)
+
+Mọi mốc thời gian tạo, hết hạn, hủy, xác nhận PHẢI được lưu và đối chiếu theo múi giờ chuẩn thống
+nhất (UTC); chỉ quy đổi múi giờ ở bước hiển thị. Quá trình hết hạn giữ chỗ và giải phóng slot PHẢI
+idempotent: chạy lặp lại hoặc chạy trễ KHÔNG gây lỗi dữ liệu và KHÔNG được giải phóng nhầm slot của
+lượt đặt mới.
+
+*Lý do:* nếu mốc thời gian được lưu ở các múi giờ khác nhau, hoặc quá trình hết hạn không
+idempotent, một lượt hết hạn chạy trễ có thể giải phóng đúng slot vừa được người khác đặt lại, phá
+hỏng tính toàn vẹn của dữ liệu đặt chỗ.
+
+### XI. Bảo mật, quyền hạn và kiểm thử (Security, Validation & Testing)
+
+Xác thực, phân quyền và validate dữ liệu đầu vào PHẢI được kiểm tra trước khi ghi bất kỳ thay đổi
+trạng thái nào. Bắt buộc có unit test và integration test cho ít nhất các trường hợp: đặt trùng đồng
+thời, giữ chỗ hết hạn tự động, gia hạn/xác nhận trước hạn, và gọi lại request trùng lặp (idempotency).
+
+*Lý do:* đây là những đường biên dễ sai nhất của luồng đặt chỗ, chỉ chứng minh được bằng kiểm thử
+chạy thật ở điều kiện biên, không phải bằng rà soát đọc code. Nguyên tắc này cụ thể hóa Nguyên tắc
+VIII cho các ca đồng thời và vòng đời giữ chỗ.
+
 ## Ràng buộc kỹ thuật bổ sung
 
 Ngăn xếp cố định: Node.js 20, Express 4, PostgreSQL 16, giao diện HTML/CSS/JavaScript thuần (ES
@@ -181,7 +227,7 @@ Báo cáo của AI (review, test) PHẢI nêu rõ phần không kiểm tra đư�
 ## Governance
 
 Hiến pháp này có hiệu lực cao hơn mọi quy ước, mẫu (template) hay thói quen viết code khác trong
-repo. Mọi spec, plan, task hoặc PR PHẢI tự kiểm tra tuân thủ tám nguyên tắc ở trên trước khi coi
+repo. Mọi spec, plan, task hoặc PR PHẢI tự kiểm tra tuân thủ mười một nguyên tắc ở trên trước khi coi
 là sẵn sàng rà soát; vi phạm phải được nêu rõ cùng lý do và phương án đơn giản hơn đã bị bỏ qua.
 
 **Sửa đổi:** Thay đổi hiến pháp (thêm/sửa/xóa nguyên tắc hoặc ràng buộc) PHẢI đi qua
@@ -195,7 +241,7 @@ thuộc cần rà soát lại. Không sửa trực tiếp file này bằng tay n
 - PATCH: diễn đạt lại cho rõ, sửa lỗi chính tả, hoặc tinh chỉnh không đổi nghĩa.
 
 **Rà soát tuân thủ:** Mỗi lần `/speckit-plan` hoặc `/speckit-tasks` chạy cho một tính năng mới,
-PHẢI đối chiếu kết quả với tám nguyên tắc ở trên (Constitution Check). Mọi sai lệch phải được ghi
+PHẢI đối chiếu kết quả với mười một nguyên tắc ở trên (Constitution Check). Mọi sai lệch phải được ghi
 lại kèm lý do trong tài liệu thiết kế của tính năng đó, không được âm thầm bỏ qua.
 
-**Version**: 1.1.0 | **Ratified**: 2026-10-09 | **Last Amended**: 2026-10-09
+**Version**: 1.2.0 | **Ratified**: 2026-10-09 | **Last Amended**: 2026-12-29
